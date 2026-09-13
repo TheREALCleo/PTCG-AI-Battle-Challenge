@@ -1,0 +1,28 @@
+# Competition-provided assets are licensed and must never be redistributed.
+ptcgProgram*/
+cg/
+*.vcxproj
+*.vcxproj.filters
+*.sln
+*.so
+*.dylib
+*.dll
+*Card*Data*.csv
+Card_ID_List_*.pdf
+
+# Large or generated local artifacts.
+data/
+runs/
+replays/
+submission*.tar.gz
+*.jsonl
+result.html
+*.ckpt
+*.log
+*.err
+
+# Python environments and caches.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
