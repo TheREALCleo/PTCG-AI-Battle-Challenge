@@ -2,7 +2,7 @@
 
 This repository contains our Pokémon TCG AI Battle Challenge submission: the analysis
 notebook, final agents, deck lists, behaviour-cloning pipeline, and evaluation and packaging
-utilities.
+utilities. We secured 63rd place in the final competition rankings.
 
 ## Results
 
