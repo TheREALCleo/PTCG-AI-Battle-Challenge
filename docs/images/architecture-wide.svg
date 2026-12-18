@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F6FAFF"/>
+      <stop offset="0.5" stop-color="#FFF8FC"/>
+      <stop offset="1" stop-color="#F5FCF8"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#D1F1E1"/><stop offset="1" stop-color="#E7F8EF"/></linearGradient>
+    <linearGradient id="butter" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF0B8"/><stop offset="1" stop-color="#FFF8DA"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#CFE0FF"/><stop offset="1" stop-color="#E5D9FF"/></linearGradient>
+    <linearGradient id="lavender" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#E8D9FF"/><stop offset="1" stop-color="#D3E4FF"/></linearGradient>
+    <linearGradient id="peach" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFE3AF"/><stop offset="1" stop-color="#FFF1CF"/></linearGradient>
+    <linearGradient id="rose" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFD0DB"/><stop offset="1" stop-color="#FBE2E7"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#57466F" flood-opacity="0.12"/></filter>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4.5 L0 9 Z" fill="#6F5B9E"/></marker>
+    <style>
+      .panel{fill:#FFFFFF;fill-opacity:.56;stroke:#CFC9E4;stroke-width:1.2}
+      .box{stroke-width:1.3;filter:url(#shadow)}
+      .mint{fill:url(#mint);stroke:#82C9A4}
+      .butter{fill:url(#butter);stroke:#DDBB59}
+      .blue{fill:url(#blue);stroke:#86A9E9}
+      .lavender{fill:url(#lavender);stroke:#B39ADE}
+      .peach{fill:url(#peach);stroke:#E0B267}
+      .rose{fill:url(#rose);stroke:#E69AAE}
+      .title{font-family:Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;fill:#3F3159;letter-spacing:.5px}
+      .body{font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:500;fill:#413653;text-anchor:middle}
+      .small{font-family:Helvetica,Arial,sans-serif;font-size:12.5px;font-weight:500;fill:#413653;text-anchor:middle}
+      .edgeLabel{font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:500;fill:#4C4260;text-anchor:middle}
+      .edge{fill:none;stroke:#6F5B9E;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;marker-end:url(#arrow)}
+      .dashed{stroke-dasharray:7 7}
+    </style>
+  </defs>
+  <rect width="1600" height="960" fill="url(#bg)"/>
+  <rect class="panel" x="20" y="85" width="720" height="835" rx="14"/>
+  <rect class="panel" x="900" y="18" width="680" height="924" rx="14"/>
+
+  <g class="edge">
+    <path d="M380 225 V185"/>
+    <path d="M380 315 V269"/>
+    <path d="M380 525 V475"/>
+    <path d="M137.5 790 V726"/>
+    <path d="M370 790 V726"/>
+    <path d="M605 790 V726"/>
+    <path d="M137.5 650 V625 L248 580"/>
+    <path d="M370 650 V603"/>
+    <path d="M602.5 650 V625 L512 580"/>
+    <path d="M740 445 H900"/>
+    <path d="M740 505 H1070"/>
+    <path d="M1255 130 V109"/>
+    <path d="M1255 226 V206"/>
+    <path d="M1245 298 V278"/>
+    <path d="M1245 372 V350"/>
+    <path d="M1245 462 V436"/>
+    <path d="M1073 852 V822"/>
+    <path d="M1042.5 756 V727"/>
+    <path d="M1042.5 681 V643"/>
+    <path d="M1115 704 H1188"/>
+    <path d="M1190 600 L1110 534"/>
+    <path d="M1282 681 V534"/>
+    <path d="M1360 681 L1390 659"/>
+    <path d="M1370 600 L1420 510"/>
+    <path class="dashed" d="M1390 790 L1335 727"/>
+  </g>
+
+  <text class="title" x="380" y="117" text-anchor="middle">STATE ENCODER</text>
+  <rect class="box mint" x="275" y="130" width="210" height="55" rx="11"/>
+  <text class="body" x="380" y="153"><tspan x="380">Contextualized state</tspan><tspan x="380" dy="18">sequence</tspan></text>
+  <rect class="box butter" x="300" y="225" width="160" height="44" rx="10"/>
+  <text class="body" x="380" y="252">Final LayerNorm</text>
+  <rect class="box blue" x="255" y="315" width="250" height="160" rx="11"/>
+  <text class="body" x="380" y="341"><tspan x="380">6× Transformer Encoder</tspan><tspan x="380" dy="28">Pre-Norm → 4-head</tspan><tspan x="380" dy="18">Self-Attention → Residual</tspan><tspan x="380" dy="18">Pre-Norm → FFN</tspan><tspan x="380" dy="18">192→768→192 → Residual</tspan><tspan x="380" dy="28">GELU · dropout 0.1</tspan></text>
+  <rect class="box peach" x="248" y="525" width="264" height="78" rx="11"/>
+  <text class="body" x="380" y="550"><tspan x="380">State sequence</tspan><tspan x="380" dy="19">global · visible-card · deck ·</tspan><tspan x="380" dy="19">event tokens</tspan></text>
+  <rect class="box lavender" x="35" y="650" width="205" height="76" rx="11"/>
+  <text class="small" x="137.5" y="675"><tspan x="137.5">Embed each field</tspan><tspan x="137.5" dy="17">and project to one 192-D</tspan><tspan x="137.5" dy="17">global token</tspan></text>
+  <rect class="box lavender" x="265" y="650" width="210" height="76" rx="11"/>
+  <text class="small" x="370" y="675"><tspan x="370">Embed card/entity fields</tspan><tspan x="370" dy="17">and add projected card</tspan><tspan x="370" dy="17">mechanics</tspan></text>
+  <rect class="box lavender" x="500" y="650" width="205" height="76" rx="11"/>
+  <text class="small" x="602.5" y="675"><tspan x="602.5">Embed event fields</tspan><tspan x="602.5" dy="17">and add projected</tspan><tspan x="602.5" dy="17">card/attack mechanics</tspan></text>
+  <rect class="box rose" x="30" y="790" width="215" height="105" rx="11"/>
+  <text class="small" x="137.5" y="822"><tspan x="137.5">Global game state</tspan><tspan x="137.5" dy="17">decision type, turn, prizes,</tspan><tspan x="137.5" dy="17">zone counts, status and time</tspan></text>
+  <rect class="box rose" x="260" y="790" width="220" height="105" rx="11"/>
+  <text class="small" x="370" y="812"><tspan x="370">Visible cards and own deck</tspan><tspan x="370" dy="16">both Active/Bench, own hand,</tspan><tspan x="370" dy="16">stadium and effect cards;</tspan><tspan x="370" dy="16">deck summarized by card</tspan><tspan x="370" dy="16">and copy count</tspan></text>
+  <rect class="box rose" x="495" y="790" width="220" height="115" rx="11"/>
+  <text class="small" x="605" y="810"><tspan x="605">Recent action history</tspan><tspan x="605" dy="16">up to 24 events since our</tspan><tspan x="605" dy="16">previous decision:</tspan><tspan x="605" dy="16">played cards, attacks, zone</tspan><tspan x="605" dy="16">moves and damage</tspan></text>
+
+  <text class="title" x="1240" y="47" text-anchor="middle">LEGAL-OPTION SCORER</text>
+  <rect class="box mint" x="1120" y="65" width="250" height="44" rx="10"/>
+  <text class="body" x="1245" y="92">Selected legal option indices</text>
+  <rect class="box lavender" x="1100" y="130" width="290" height="76" rx="11"/>
+  <text class="small" x="1245" y="151"><tspan x="1245">Autoregressive selection</tspan><tspan x="1245" dy="16">choose highest probability;</tspan><tspan x="1245" dy="16">mark each pick and rescore</tspan><tspan x="1245" dy="16">until STOP or maximum</tspan></text>
+  <rect class="box mint" x="1090" y="226" width="310" height="52" rx="11"/>
+  <text class="small" x="1245" y="249"><tspan x="1245">Softmax probability for each option</tspan><tspan x="1245" dy="17">and STOP when available</tspan></text>
+  <rect class="box butter" x="1115" y="298" width="260" height="52" rx="11"/>
+  <text class="small" x="1245" y="321"><tspan x="1245">Mask padding</tspan><tspan x="1245" dy="17">and STOP when unavailable</tspan></text>
+  <rect class="box lavender" x="1100" y="372" width="290" height="64" rx="11"/>
+  <text class="small" x="1245" y="394"><tspan x="1245">Scoring MLP</tspan><tspan x="1245" dy="16">768→192→1</tspan><tspan x="1245" dy="16">GELU · dropout 0.1</tspan></text>
+  <rect class="box peach" x="1070" y="462" width="350" height="72" rx="11"/>
+  <text class="small" x="1245" y="484"><tspan x="1245">Concatenate per option</tspan><tspan x="1245" dy="17">option · attended state</tspan><tspan x="1245" dy="17">global context · option-set summary</tspan></text>
+  <rect class="box peach" x="925" y="585" width="265" height="58" rx="11"/>
+  <text class="small" x="1057.5" y="609"><tspan x="1057.5">Mean of real option embeddings</tspan><tspan x="1057.5" dy="17">excludes padding and STOP</tspan></text>
+  <rect class="box butter" x="970" y="681" width="145" height="46" rx="10"/>
+  <text class="body" x="1042.5" y="709">LayerNorm</text>
+  <rect class="box lavender" x="1188" y="681" width="188" height="46" rx="10"/>
+  <text class="body" x="1282" y="709">Option queries</text>
+  <rect class="box peach" x="1370" y="585" width="195" height="74" rx="11"/>
+  <text class="small" x="1467.5" y="607"><tspan x="1467.5">4-head Cross-Attention</tspan><tspan x="1467.5" dy="17">each option queries the</tspan><tspan x="1467.5" dy="17">complete state sequence</tspan></text>
+  <rect class="box lavender" x="925" y="756" width="230" height="66" rx="11"/>
+  <text class="small" x="1040" y="778"><tspan x="1040">Sum field embeddings</tspan><tspan x="1040" dy="16">and add card, target-card</tspan><tspan x="1040" dy="16">and attack mechanics</tspan></text>
+  <rect class="box rose" x="918" y="852" width="310" height="70" rx="11"/>
+  <text class="small" x="1073" y="874"><tspan x="1073">Currently legal actions</tspan><tspan x="1073" dy="16">one token per option describing its type,</tspan><tspan x="1073" dy="16">source, target, card/attack and numeric choice</tspan></text>
+  <rect class="box rose" x="1280" y="790" width="280" height="78" rx="11"/>
+  <text class="small" x="1420" y="813"><tspan x="1420">Learned STOP option</tspan><tspan x="1420" dy="16">available only after at least one pick</tspan><tspan x="1420" dy="16">and once the minimum is satisfied</tspan></text>
+
+  <text class="edgeLabel" x="797" y="431">full sequence as K,V</text>
+  <text class="edgeLabel" x="820" y="482"><tspan x="820">first token only:</tspan><tspan x="820" dy="16">global context</tspan></text>
+  <text class="edgeLabel" x="1005" y="560">option-set summary</text>
+  <text class="edgeLabel" x="1210" y="620">option embedding</text>
+  <text class="edgeLabel" x="1490" y="563">attended state</text>
+</svg>

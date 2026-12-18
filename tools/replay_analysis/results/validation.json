@@ -1,0 +1,120 @@
+{
+  "verified_games": 193,
+  "all_dates_complete_in_returned_episode_list": true,
+  "all_decks_match": true,
+  "all_statuses_done": true,
+  "independent_action_alignment_passed": true,
+  "groups": {
+    "Grimmsnarl": {
+      "n": 25,
+      "wins": 22,
+      "wilson_95_descriptive_only": [
+        0.7004420607907267,
+        0.9583318284955964
+      ],
+      "unique_opponent_submissions": 22,
+      "opponent_card_presence": {
+        "112": 25,
+        "133": 0,
+        "245": 0,
+        "343": 0,
+        "743": 0,
+        "858": 0,
+        "1259": 25,
+        "1264": 0,
+        "1266": 0
+      },
+      "phantom_counter_target_events": {
+        "112": 261,
+        "646": 174,
+        "648": 33,
+        "305": 6,
+        "860": 36,
+        "647": 6,
+        "104": 12
+      },
+      "phantom_counter_actual_hp_by_target": {
+        "648": 330,
+        "112": 2610,
+        "860": 360,
+        "647": 60,
+        "305": 60,
+        "104": 120,
+        "646": 1740
+      },
+      "zero_counter_events_under_battle_cage": 0,
+      "attacks_with_zero_counter_events_under_battle_cage": 0,
+      "games_with_zero_counter_events_under_battle_cage": 0,
+      "counter_events_after_target_hp_nonpositive": 93,
+      "counter_games_after_target_hp_nonpositive": 22,
+      "phantom_active_targets": {
+        "860": 6,
+        "112": 15,
+        "648": 48,
+        "646": 10,
+        "104": 3,
+        "140": 1,
+        "647": 4
+      },
+      "budew_before_first_phantom_games": 18,
+      "hammer_coins": {
+        "heads": 30,
+        "tails": 38
+      }
+    },
+    "Alakazam": {
+      "n": 30,
+      "wins": 18,
+      "wilson_95_descriptive_only": [
+        0.42320360253322475,
+        0.7540937188319815
+      ],
+      "unique_opponent_submissions": 27,
+      "opponent_card_presence": {
+        "112": 0,
+        "133": 0,
+        "245": 0,
+        "343": 25,
+        "743": 30,
+        "858": 0,
+        "1259": 0,
+        "1264": 13,
+        "1266": 16
+      },
+      "phantom_counter_target_events": {
+        "343": 18,
+        "741": 222,
+        "742": 72,
+        "140": 102,
+        "305": 42,
+        "743": 48
+      },
+      "phantom_counter_actual_hp_by_target": {
+        "742": 720,
+        "140": 480,
+        "741": 1920,
+        "343": 60,
+        "305": 420,
+        "743": 300
+      },
+      "zero_counter_events_under_battle_cage": 114,
+      "attacks_with_zero_counter_events_under_battle_cage": 19,
+      "games_with_zero_counter_events_under_battle_cage": 7,
+      "counter_events_after_target_hp_nonpositive": 72,
+      "counter_games_after_target_hp_nonpositive": 22,
+      "phantom_active_targets": {
+        "743": 51,
+        "305": 8,
+        "140": 15,
+        "742": 5,
+        "741": 4,
+        "343": 2
+      },
+      "budew_before_first_phantom_games": 24,
+      "hammer_coins": {
+        "heads": 38,
+        "tails": 42
+      }
+    }
+  }
+}

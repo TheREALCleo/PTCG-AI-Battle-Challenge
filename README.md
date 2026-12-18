@@ -2,7 +2,7 @@
 
 This repository contains our Pokémon TCG AI Battle Challenge submission: the analysis
 notebook, final agents, deck lists, behaviour-cloning pipeline, and evaluation and packaging
-utilities. We secured 63rd place in the final competition rankings.
+utilities. We secured 63rd place of 6,807 teams and a [silver medal](docs/certificate/kaggle-silver-medal.png).
 
 ## Results
 
@@ -21,6 +21,9 @@ utilities. We secured 63rd place in the final competition rankings.
 | [`decks/`](decks/) | Canonical copies of the two final decks |
 | [`tools/bc/`](tools/bc/) | Behaviour-cloning dataset, training, export, and parity code |
 | [`tools/`](tools/) | Evaluation, packaging, and submission-validation utilities |
+| [`tools/replay_analysis/`](tools/replay_analysis/) | Scripts and results for the check of 193 competition games |
+| [`docs/writeup/`](docs/writeup/) | Write-up: [overview, model, training, and evaluation](docs/writeup/overview-architecture-training-evaluation.md), [deck strategy](docs/writeup/deck-strategy.md), [game evidence](docs/writeup/replay-evidence-and-matchups.md), [future scope](docs/writeup/future-scope.md) |
+| [`docs/images/`](docs/images/) | Diagrams of the [model](docs/images/architecture.png) and the [pipeline](docs/images/pipeline.png), and the [card roles](docs/images/card-roles.png) |
 
 ## Solution summary
 
