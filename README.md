@@ -4,6 +4,8 @@ This repository contains our Pokémon TCG AI Battle Challenge submission: the an
 notebook, final agents, deck lists, behaviour-cloning pipeline, and evaluation and packaging
 utilities. We secured 63rd place of 6,807 teams and a [silver medal](docs/certificate/kaggle-silver-medal.png).
 
+New here? Read [final.md](final.md). It explains the whole project in plain English.
+
 ## Results
 
 | Agent | Deck | Final score |
@@ -15,6 +17,7 @@ utilities. We secured 63rd place of 6,807 teams and a [silver medal](docs/certif
 
 | Path | Purpose |
 | --- | --- |
+| [`final.md`](final.md) | The whole project in plain English: model, checks, results, and lessons |
 | [`notebooks/paraquet.ipynb`](notebooks/paraquet.ipynb) | Replay-data preparation notebook |
 | [`notebooks/parquet-2.ipynb`](notebooks/parquet-2.ipynb) | Additional replay-data notebook |
 | [`agents/`](agents/) | The two final submitted agents, including weights and deck lists |
