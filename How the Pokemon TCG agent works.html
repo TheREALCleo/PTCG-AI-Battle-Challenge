@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the Pokémon TCG agent works</title>
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+
+
+<style>
+:root {
+  color-scheme: light;
+  --paper:      #fbfafc;
+  --panel:      #f2f0f6;
+  --panel-2:    #e9e6f0;
+  --rule:       #ded9e8;
+  --ink:        #171520;
+  --ink-2:      #4b4658;
+  --ink-3:      #767085;
+  --accent:     #4a3aa7;
+  --accent-soft:#ece9f8;
+  --contrast:   #eb6834;
+  --good:       #00701f;
+  --good-soft:  #e4f2e6;
+  --critical:   #a3302f;
+  --crit-soft:  #fbeae9;
+  --warn:       #8a5a12;
+  --warn-soft:  #fbf0e2;
+
+  --display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  --measure: 67ch;
+  --wide: 1080px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --paper:      #131119;
+    --panel:      #1c1925;
+    --panel-2:    #262232;
+    --rule:       #322d40;
+    --ink:        #f0edf6;
+    --ink-2:      #b6b0c6;
+    --ink-3:      #837c96;
+    --accent:     #9085e9;
+    --accent-soft:#241f3b;
+    --contrast:   #d95926;
+    --good:       #4caf62;
+    --good-soft:  #16261a;
+    --critical:   #e66767;
+    --crit-soft:  #2d1a1c;
+    --warn:       #d9a441;
+    --warn-soft:  #2a2114;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper:      #131119;
+  --panel:      #1c1925;
+  --panel-2:    #262232;
+  --rule:       #322d40;
+  --ink:        #f0edf6;
+  --ink-2:      #b6b0c6;
+  --ink-3:      #837c96;
+  --accent:     #9085e9;
+  --accent-soft:#241f3b;
+  --contrast:   #d95926;
+  --good:       #4caf62;
+  --good-soft:  #16261a;
+  --critical:   #e66767;
+  --crit-soft:  #2d1a1c;
+  --warn:       #d9a441;
+  --warn-soft:  #2a2114;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 1fr;
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 0 24px 120px;
+}
+@media (min-width: 1180px) {
+  .shell { grid-template-columns: 190px minmax(0, 1fr); gap: 56px; max-width: 1240px; }
+}
+
+/* ---------- table of contents ---------- */
+nav.toc { display: none; }
+@media (min-width: 1180px) {
+  nav.toc {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    padding-top: 140px;
+    max-height: 100vh;
+    overflow-y: auto;
+  }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  nav.toc a {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: .02em;
+    color: var(--ink-3);
+    text-decoration: none;
+    padding: 5px 10px;
+    border-left: 2px solid var(--rule);
+    transition: color .15s, border-color .15s;
+  }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); border-left-color: var(--accent); }
+  nav.toc a.on { color: var(--ink); border-left-color: var(--accent); background: var(--accent-soft); }
+}
+
+main { min-width: 0; }
+
+/* ---------- type ---------- */
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.5rem, 6vw, 3.9rem); line-height: 1.03; letter-spacing: -.02em; }
+h2 { font-size: clamp(1.65rem, 3.4vw, 2.15rem); line-height: 1.15; letter-spacing: -.01em; }
+h3 { font-size: 1.14rem; line-height: 1.3; }
+p, ul, ol { margin: 0; }
+main p, main > section > ul, main > section > ol { max-width: var(--measure); }
+a { color: var(--accent); text-underline-offset: 2px; }
+strong { font-weight: 650; color: var(--ink); }
+code {
+  font-family: var(--mono);
+  font-size: .87em;
+  background: var(--panel-2);
+  padding: .12em .38em;
+  border-radius: 3px;
+}
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+section { padding-top: 76px; scroll-margin-top: 24px; }
+section > * + * { margin-top: 20px; }
+section > h2 + p { margin-top: 14px; }
+
+.lede { font-size: 1.16rem; line-height: 1.6; color: var(--ink-2); }
+
+/* ---------- hero ---------- */
+header.hero { padding: 110px 0 8px; }
+header.hero > * + * { margin-top: 22px; }
+.hero-sub { font-size: 1.2rem; color: var(--ink-2); max-width: 60ch; line-height: 1.55; }
+
+/* the option strip: the thesis of the whole project, used as a motif */
+.strip { display: flex; gap: 3px; align-items: flex-end; height: 40px; max-width: 340px; }
+.strip i {
+  flex: 1;
+  background: var(--panel-2);
+  border-radius: 2px 2px 0 0;
+  display: block;
+}
+.strip i.pick { background: var(--accent); }
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 34px;
+}
+.stat { background: var(--paper); padding: 16px 18px; }
+.stat .n {
+  font-family: var(--display);
+  font-size: 2rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+.stat .k { font-family: var(--mono); font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); margin-top: 8px; }
+.stat .s { font-size: 13px; color: var(--ink-2); margin-top: 5px; line-height: 1.45; }
+
+/* ---------- panels ---------- */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 24px 26px;
+}
+.panel > * + * { margin-top: 14px; }
+.panel h3 { font-family: var(--body); font-size: .95rem; font-weight: 650; letter-spacing: .01em; }
+
+.callout {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  padding: 16px 20px;
+  border-radius: 0 6px 6px 0;
+}
+.callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+.callout > * + * { margin-top: 10px; }
+.callout p { max-width: 62ch; }
+
+/* ---------- tables ---------- */
+.scroll { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+thead th {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  background: var(--panel);
+  white-space: nowrap;
+  position: sticky; top: 0;
+}
+tbody tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.mono { font-family: var(--mono); font-size: 13px; }
+
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.tag.bad  { background: var(--crit-soft); color: var(--critical); }
+.tag.mid  { background: var(--warn-soft); color: var(--warn); }
+.tag.ok   { background: var(--good-soft); color: var(--good); }
+
+/* ---------- figures ---------- */
+figure { margin: 0; }
+figure > figcaption { font-size: 13.5px; color: var(--ink-2); margin-top: 12px; max-width: 68ch; }
+.chart-frame { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 20px 20px 12px; }
+.chart-title { font-family: var(--body); font-size: .95rem; font-weight: 650; }
+.chart-note { font-family: var(--mono); font-size: 11px; color: var(--ink-3); margin-top: 3px; letter-spacing: .02em; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tip {
+  position: fixed;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 6px 9px;
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity .1s;
+  z-index: 50;
+  white-space: nowrap;
+}
+
+/* ---------- pipeline (genuinely sequential, so numbered) ---------- */
+.steps { display: flex; flex-direction: column; gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.step { background: var(--paper); padding: 18px 22px; display: grid; grid-template-columns: 34px 1fr; gap: 16px; align-items: start; }
+.step .i { font-family: var(--mono); font-size: 12px; color: var(--accent); padding-top: 3px; font-variant-numeric: tabular-nums; }
+.step h3 { margin-bottom: 5px; font-family: var(--body); font-size: .98rem; font-weight: 650; }
+.step p { font-size: 14.5px; color: var(--ink-2); max-width: 62ch; }
+.step .f { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); margin-top: 7px; }
+
+/* ---------- code ---------- */
+pre {
+  background: var(--panel-2);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 12.7px;
+  line-height: 1.6;
+  margin: 0;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+
+.check { display: flex; flex-direction: column; gap: 26px; }
+.check > div > * + * { margin-top: 9px; }
+.check h3 { font-family: var(--body); font-size: .98rem; font-weight: 650; }
+.check .expect { font-size: 13.5px; color: var(--ink-2); max-width: 64ch; }
+.check .expect b { color: var(--good); font-weight: 600; }
+
+dl.glossary { display: grid; gap: 0; margin: 0; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+dl.glossary > div { padding: 14px 20px; border-bottom: 1px solid var(--rule); background: var(--paper); }
+dl.glossary > div:last-child { border-bottom: none; }
+dl.glossary dt { font-family: var(--mono); font-size: 12.5px; color: var(--accent); }
+dl.glossary dd { margin: 5px 0 0; font-size: 14.5px; color: var(--ink-2); max-width: 66ch; }
+
+.mermaid { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 20px; overflow-x: auto; }
+
+hr.div { border: none; border-top: 1px solid var(--rule); margin: 0; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="shell">
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#game">The game</a></li>
+    <li><a href="#agent">What it does</a></li>
+    <li><a href="#cloning">Behaviour cloning</a></li>
+    <li><a href="#pipeline">The pipeline</a></li>
+    <li><a href="#data">The data</a></li>
+    <li><a href="#meta">The moving meta</a></li>
+    <li><a href="#skill">Where skill sits</a></li>
+    <li><a href="#defects">What was broken</a></li>
+    <li><a href="#levers">What lifts the score</a></li>
+    <li><a href="#verify">Verify it yourself</a></li>
+    <li><a href="#words">Words</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<header class="hero">
+  <div class="strip" aria-hidden="true">
+    <i style="height:22%"></i><i style="height:38%"></i><i class="pick" style="height:100%"></i><i style="height:47%"></i>
+    <i style="height:15%"></i><i style="height:31%"></i><i style="height:12%"></i><i style="height:55%"></i>
+    <i style="height:26%"></i><i style="height:9%"></i><i style="height:41%"></i><i style="height:18%"></i>
+  </div>
+  <p class="eyebrow">PTCG AI Battle Challenge · Simulation track</p>
+  <h1>Your agent is a<br>scoring function.</h1>
+  <p class="hero-sub">Every turn, the engine hands it a list of legal moves. It gives each one a number and plays the highest. That is the entire policy — no search, no rules, no game plan. Everything else in the repository exists to make that number good.</p>
+
+  <div class="stat-row">
+    <div class="stat">
+      <div class="n">982</div>
+      <div class="k">Ladder score</div>
+      <div class="s">Rank ~136. Agents start at 600.</div>
+    </div>
+    <div class="stat">
+      <div class="n">1</div>
+      <div class="k">Epochs trained</div>
+      <div class="s">Of a 10-epoch schedule. This is the headline.</div>
+    </div>
+    <div class="stat">
+      <div class="n">30.8M</div>
+      <div class="k">Decisions learned from</div>
+      <div class="s">42 days of top-ladder replays.</div>
+    </div>
+    <div class="stat">
+      <div class="n">0.07%</div>
+      <div class="k">Time budget used</div>
+      <div class="s">0.42s of the 600s allowed per game.</div>
+    </div>
+  </div>
+</header>
+
+<section id="game">
+  <p class="eyebrow">The setting</p>
+  <h2>The game you are actually playing</h2>
+  <p class="lede">Two programs play Pokémon cards against each other inside a simulator. You never write "strategy" — you write a function that answers questions.</p>
+
+  <p>The simulator runs the whole game. It deals the cards, enforces the rules, and resolves the effects. Your program's only job is to answer, over and over, a question of the form <em>"here are your legal options, which do you take?"</em> A game is roughly 80 to 200 of those questions per side.</p>
+
+  <p>Four facts about the scoring shape everything else:</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Rule</th><th>Why it matters to you</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Win +1, loss −1, draw 0</strong></td><td>Margin is irrelevant. Winning by six prizes and winning by one are the same result.</td></tr>
+        <tr><td><strong>A crash scores exactly what a loss scores</strong></td><td>So the agent never raises an exception. Every failure path returns a legal move instead. This is why the code is wrapped in fallbacks.</td></tr>
+        <tr><td><strong>600 seconds per game, not per move</strong></td><td>One shared bank for the whole game. One deep think early starves the rest. Yours uses 0.42s of it.</td></tr>
+        <tr><td><strong>Only your two newest submissions play</strong></td><td>Five uploads a day are allowed. Skipping days wastes the single scarcest resource you have.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <p><strong>The rating is not a percentage.</strong> It is a skill estimate that moves when you beat someone unexpected and barely moves when you beat someone weak. It starts at 600 and takes 7–12 hours of matches to settle. A score read four hours after upload is noise.</p>
+  </div>
+</section>
+
+<section id="agent">
+  <p class="eyebrow">The program</p>
+  <h2>What your agent does, in order</h2>
+  <p class="lede">Roughly 230 lines in <code>main.py</code>. Most of them are guard rails; the model is four lines in the middle.</p>
+
+<div class="mermaid" role="img" aria-label="Flow of one decision" style="background:#f2f0f6"><svg id="mermaid-1797869633210" width="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="flowchart" style="max-width: 787.65234375px;" viewBox="0 0 787.65234375 1375.359375" role="graphics-document document" aria-roledescription="flowchart-v2"><style>#mermaid-1797869633210{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;fill:#000000;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#mermaid-1797869633210 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#mermaid-1797869633210 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#mermaid-1797869633210 .error-icon{fill:#552222;}#mermaid-1797869633210 .error-text{fill:#552222;stroke:#552222;}#mermaid-1797869633210 .edge-thickness-normal{stroke-width:1px;}#mermaid-1797869633210 .edge-thickness-thick{stroke-width:3.5px;}#mermaid-1797869633210 .edge-pattern-solid{stroke-dasharray:0;}#mermaid-1797869633210 .edge-thickness-invisible{stroke-width:0;fill:none;}#mermaid-1797869633210 .edge-pattern-dashed{stroke-dasharray:3;}#mermaid-1797869633210 .edge-pattern-dotted{stroke-dasharray:2;}#mermaid-1797869633210 .marker{fill:#666;stroke:#666;}#mermaid-1797869633210 .marker.cross{stroke:#666;}#mermaid-1797869633210 svg{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;}#mermaid-1797869633210 p{margin:0;}#mermaid-1797869633210 .label{font-family:"trebuchet ms",verdana,arial,sans-serif;color:#000000;}#mermaid-1797869633210 .cluster-label text{fill:#333;}#mermaid-1797869633210 .cluster-label span{color:#333;}#mermaid-1797869633210 .cluster-label span p{background-color:transparent;}#mermaid-1797869633210 .label text,#mermaid-1797869633210 span{fill:#000000;color:#000000;}#mermaid-1797869633210 .node rect,#mermaid-1797869633210 .node circle,#mermaid-1797869633210 .node ellipse,#mermaid-1797869633210 .node polygon,#mermaid-1797869633210 .node path{fill:#eee;stroke:#999;stroke-width:1px;}#mermaid-1797869633210 .rough-node .label text,#mermaid-1797869633210 .node .label text,#mermaid-1797869633210 .image-shape .label,#mermaid-1797869633210 .icon-shape .label{text-anchor:middle;}#mermaid-1797869633210 .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#mermaid-1797869633210 .rough-node .label,#mermaid-1797869633210 .node .label,#mermaid-1797869633210 .image-shape .label,#mermaid-1797869633210 .icon-shape .label{text-align:center;}#mermaid-1797869633210 .node.clickable{cursor:pointer;}#mermaid-1797869633210 .root .anchor path{fill:#666!important;stroke-width:0;stroke:#666;}#mermaid-1797869633210 .arrowheadPath{fill:#333333;}#mermaid-1797869633210 .edgePaths .path{stroke:#666;stroke-width:1px;}#mermaid-1797869633210 .flowchart-link{stroke:#666;fill:none;}#mermaid-1797869633210 .edgeLabel{background-color:white;text-align:center;}#mermaid-1797869633210 .edgeLabel p{background-color:white;}#mermaid-1797869633210 .edgeLabel rect{opacity:0.5;background-color:white;fill:white;}#mermaid-1797869633210 .labelBkg{background-color:rgba(255, 255, 255, 0.5);}#mermaid-1797869633210 .cluster rect{fill:hsl(0, 0%, 98.9215686275%);stroke:#707070;stroke-width:1px;}#mermaid-1797869633210 .cluster text{fill:#333;}#mermaid-1797869633210 .cluster span{color:#333;}#mermaid-1797869633210 .node .collapsed-indicator{fill:#707070;stroke:none;opacity:0.6;}#mermaid-1797869633210 .node .collapsed-separator{stroke:#707070;stroke-width:0.75px;}#mermaid-1797869633210 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:12px;background:hsl(-160, 0%, 93.3333333333%);border:1px solid #707070;border-radius:2px;pointer-events:none;z-index:100;}#mermaid-1797869633210 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#000000;}#mermaid-1797869633210 rect.text{fill:none;stroke-width:0;}#mermaid-1797869633210 .icon-shape,#mermaid-1797869633210 .image-shape{background-color:white;text-align:center;}#mermaid-1797869633210 .icon-shape p,#mermaid-1797869633210 .image-shape p{background-color:white;padding:2px;}#mermaid-1797869633210 .icon-shape .label rect,#mermaid-1797869633210 .image-shape .label rect{opacity:0.5;background-color:white;fill:white;}#mermaid-1797869633210 .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#mermaid-1797869633210 .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#mermaid-1797869633210 .node .neo-node{stroke:#999;}#mermaid-1797869633210 [data-look="neo"].node rect,#mermaid-1797869633210 [data-look="neo"].cluster rect,#mermaid-1797869633210 [data-look="neo"].node polygon{stroke:url(#mermaid-1797869633210-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#mermaid-1797869633210 [data-look="neo"].swimlane.cluster rect{filter:none;}#mermaid-1797869633210 [data-look="neo"].node path{stroke:url(#mermaid-1797869633210-gradient);stroke-width:1px;}#mermaid-1797869633210 [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#mermaid-1797869633210 [data-look="neo"].node .neo-line path{stroke:#999;filter:none;}#mermaid-1797869633210 [data-look="neo"].node circle{stroke:url(#mermaid-1797869633210-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#mermaid-1797869633210 [data-look="neo"].node circle .state-start{fill:#000000;}#mermaid-1797869633210 [data-look="neo"].icon-shape .icon{fill:url(#mermaid-1797869633210-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#mermaid-1797869633210 [data-look="neo"].icon-shape .icon-neo path{stroke:url(#mermaid-1797869633210-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#mermaid-1797869633210 :root{--mermaid-font-family:"trebuchet ms",verdana,arial,sans-serif;}</style><g><marker id="mermaid-1797869633210_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"></path></marker><marker id="mermaid-1797869633210_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"></path></marker><marker id="mermaid-1797869633210_flowchart-v2-pointEnd-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="11.5" refY="7" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="14" orient="auto"><path d="M 0 0 L 11.5 7 L 0 14 z" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"></path></marker><marker id="mermaid-1797869633210_flowchart-v2-pointStart-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="1" refY="7" markerUnits="userSpaceOnUse" markerWidth="11.5" markerHeight="14" orient="auto"><polygon points="0,7 11.5,14 11.5,0" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"></polygon></marker><marker id="mermaid-1797869633210_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"></circle></marker><marker id="mermaid-1797869633210_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"></circle></marker><marker id="mermaid-1797869633210_flowchart-v2-circleEnd-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refY="5" refX="12.25" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"></circle></marker><marker id="mermaid-1797869633210_flowchart-v2-circleStart-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-2" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"></circle></marker><marker id="mermaid-1797869633210_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"></path></marker><marker id="mermaid-1797869633210_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"></path></marker><marker id="mermaid-1797869633210_flowchart-v2-crossEnd-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="17.7" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5;"></path></marker><marker id="mermaid-1797869633210_flowchart-v2-crossStart-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="-3.5" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5; stroke-dasharray: 1, 0;"></path></marker><g class="root"><g class="clusters"></g><g class="edgePaths"><path d="M395.266,86L395.266,90.167C395.266,94.333,395.266,102.667,395.266,110.333C395.266,118,395.266,125,395.266,128.5L395.266,132" id="mermaid-1797869633210-L_A_B_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_A_B_0" data-points="W3sieCI6Mzk1LjI2NTYyNSwieSI6ODZ9LHsieCI6Mzk1LjI2NTYyNSwieSI6MTExfSx7IngiOjM5NS4yNjU2MjUsInkiOjEzNn1d" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M334.362,251.581L298.196,267.814C262.03,284.048,189.699,316.516,153.533,353.668C117.367,390.82,117.367,432.656,117.367,474.492C117.367,516.328,117.367,558.164,117.367,591.665C117.367,625.167,117.367,650.333,117.367,675.5C117.367,700.667,117.367,725.833,117.367,751C117.367,776.167,117.367,801.333,117.367,824.583C117.367,847.833,117.367,869.167,117.367,890.5C117.367,911.833,117.367,933.167,117.367,954.5C117.367,975.833,117.367,997.167,117.367,1019.238C117.367,1041.31,117.367,1064.12,117.367,1075.525L117.367,1086.93" id="mermaid-1797869633210-L_B_C_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_B_C_0" data-points="W3sieCI6MzM0LjM2MTc3MDUzMjE4MDEsInkiOjI1MS41ODA1MjA1MzIxODAxNX0seyJ4IjoxMTcuMzY3MTg3NSwieSI6MzQ4Ljk4NDM3NX0seyJ4IjoxMTcuMzY3MTg3NSwieSI6NDc0LjQ5MjE4NzV9LHsieCI6MTE3LjM2NzE4NzUsInkiOjYwMH0seyJ4IjoxMTcuMzY3MTg3NSwieSI6Njc1LjV9LHsieCI6MTE3LjM2NzE4NzUsInkiOjc1MX0seyJ4IjoxMTcuMzY3MTg3NSwieSI6ODI2LjV9LHsieCI6MTE3LjM2NzE4NzUsInkiOjg5MC41fSx7IngiOjExNy4zNjcxODc1LCJ5Ijo5NTQuNX0seyJ4IjoxMTcuMzY3MTg3NSwieSI6MTAxOC41fSx7IngiOjExNy4zNjcxODc1LCJ5IjoxMDkwLjkyOTY4NzV9XQ==" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M442.652,265.098L458.868,279.079C475.085,293.06,507.517,321.022,523.733,340.42C539.949,359.818,539.949,370.651,539.949,376.068L539.949,381.484" id="mermaid-1797869633210-L_B_D_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_B_D_0" data-points="W3sieCI6NDQyLjY1MjMxODA5NDU4MDUsInkiOjI2NS4wOTc2ODE5MDU0MTk1fSx7IngiOjUzOS45NDkyMTg3NSwieSI6MzQ4Ljk4NDM3NX0seyJ4Ijo1MzkuOTQ5MjE4NzUsInkiOjM4NS40ODQzNzV9XQ==" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M494.12,517.67L479.555,531.392C464.991,545.114,435.863,572.557,421.299,598.862C406.734,625.167,406.734,650.333,406.734,675.5C406.734,700.667,406.734,725.833,406.734,751C406.734,776.167,406.734,801.333,406.734,824.583C406.734,847.833,406.734,869.167,406.734,890.5C406.734,911.833,406.734,933.167,406.734,954.5C406.734,975.833,406.734,997.167,406.734,1017.238C406.734,1037.31,406.734,1056.12,406.734,1065.525L406.734,1074.93" id="mermaid-1797869633210-L_D_E_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_D_E_0" data-points="W3sieCI6NDk0LjExOTU5NTYwNjEzNjY3LCJ5Ijo1MTcuNjcwMzc2ODU2MTM2Nn0seyJ4Ijo0MDYuNzM0Mzc1LCJ5Ijo2MDB9LHsieCI6NDA2LjczNDM3NSwieSI6Njc1LjV9LHsieCI6NDA2LjczNDM3NSwieSI6NzUxfSx7IngiOjQwNi43MzQzNzUsInkiOjgyNi41fSx7IngiOjQwNi43MzQzNzUsInkiOjg5MC41fSx7IngiOjQwNi43MzQzNzUsInkiOjk1NC41fSx7IngiOjQwNi43MzQzNzUsInkiOjEwMTguNX0seyJ4Ijo0MDYuNzM0Mzc1LCJ5IjoxMDc4LjkyOTY4NzV9XQ==" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M585.779,517.67L600.343,531.392C614.907,545.114,644.036,572.557,658.6,591.695C673.164,610.833,673.164,621.667,673.164,627.083L673.164,632.5" id="mermaid-1797869633210-L_D_F_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_D_F_0" data-points="W3sieCI6NTg1Ljc3ODg0MTg5Mzg2MzQsInkiOjUxNy42NzAzNzY4NTYxMzY2fSx7IngiOjY3My4xNjQwNjI1LCJ5Ijo2MDB9LHsieCI6NjczLjE2NDA2MjUsInkiOjYzNi41fV0=" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M673.164,714.5L673.164,720.583C673.164,726.667,673.164,738.833,673.164,750.333C673.164,761.833,673.164,772.667,673.164,778.083L673.164,783.5" id="mermaid-1797869633210-L_F_G_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_F_G_0" data-points="W3sieCI6NjczLjE2NDA2MjUsInkiOjcxNC41fSx7IngiOjY3My4xNjQwNjI1LCJ5Ijo3NTF9LHsieCI6NjczLjE2NDA2MjUsInkiOjc4Ny41fV0=" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M673.164,865.5L673.164,869.667C673.164,873.833,673.164,882.167,673.164,889.833C673.164,897.5,673.164,904.5,673.164,908L673.164,911.5" id="mermaid-1797869633210-L_G_H_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_G_H_0" data-points="W3sieCI6NjczLjE2NDA2MjUsInkiOjg2NS41fSx7IngiOjY3My4xNjQwNjI1LCJ5Ijo4OTAuNX0seyJ4Ijo2NzMuMTY0MDYyNSwieSI6OTE1LjV9XQ==" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M673.164,993.5L673.164,997.667C673.164,1001.833,673.164,1010.167,673.164,1017.833C673.164,1025.5,673.164,1032.5,673.164,1036L673.164,1039.5" id="mermaid-1797869633210-L_H_I_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_H_I_0" data-points="W3sieCI6NjczLjE2NDA2MjUsInkiOjk5My41fSx7IngiOjY3My4xNjQwNjI1LCJ5IjoxMDE4LjV9LHsieCI6NjczLjE2NDA2MjUsInkiOjEwNDMuNX1d" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M686.337,1203.186L687.826,1211.465C689.315,1219.744,692.292,1236.302,693.781,1249.997C695.27,1263.693,695.27,1274.526,695.27,1279.943L695.27,1285.359" id="mermaid-1797869633210-L_I_J_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_I_J_0" data-points="W3sieCI6Njg2LjMzNzIwNDgyOTc4MjYsInkiOjEyMDMuMTg2MjMyNjcwMjE3NH0seyJ4Ijo2OTUuMjY5NTMxMjUsInkiOjEyNTIuODU5Mzc1fSx7IngiOjY5NS4yNjk1MzEyNSwieSI6MTI4OS4zNTkzNzV9XQ==" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M631.121,1174.316L618.721,1187.406C606.321,1200.497,581.522,1226.678,553.659,1247.552C525.797,1268.427,494.871,1283.994,479.408,1291.777L463.945,1299.561" id="mermaid-1797869633210-L_I_K_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_I_K_0" data-points="W3sieCI6NjMxLjEyMDU4MDE1Mzg4NjMsInkiOjExNzQuMzE1ODkyNjUzODg2M30seyJ4Ijo1NTYuNzIyNjU2MjUsInkiOjEyNTIuODU5Mzc1fSx7IngiOjQ2MC4zNzI1NjgyOTQ3MDIsInkiOjEzMDEuMzU5Mzc1fV0=" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M406.734,1180.93L406.734,1192.918C406.734,1204.906,406.734,1228.883,406.734,1248.288C406.734,1267.693,406.734,1282.526,406.734,1289.943L406.734,1297.359" id="mermaid-1797869633210-L_E_K_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_E_K_0" data-points="W3sieCI6NDA2LjczNDM3NSwieSI6MTE4MC45Mjk2ODc1fSx7IngiOjQwNi43MzQzNzUsInkiOjEyNTIuODU5Mzc1fSx7IngiOjQwNi43MzQzNzUsInkiOjEzMDEuMzU5Mzc1fV0=" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path><path d="M117.367,1168.93L117.367,1182.918C117.367,1196.906,117.367,1224.883,155.799,1248.898C194.231,1272.914,271.094,1292.969,309.526,1302.996L347.958,1313.024" id="mermaid-1797869633210-L_C_K_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_C_K_0" data-points="W3sieCI6MTE3LjM2NzE4NzUsInkiOjExNjguOTI5Njg3NX0seyJ4IjoxMTcuMzY3MTg3NSwieSI6MTI1Mi44NTkzNzV9LHsieCI6MzUxLjgyODEyNSwieSI6MTMxNC4wMzM1NTYyNjgzOTI5fV0=" data-look="classic" marker-end="url(#mermaid-1797869633210_flowchart-v2-pointEnd)"></path></g><g class="edgeLabels"><g class="edgeLabel"><g class="label" data-id="L_A_B_0" transform="translate(0, 0)"><text y="-10.1" text-anchor="middle"><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"></tspan></text></g></g><g><rect class="background" style="stroke: none"></rect></g><g class="edgeLabel" transform="translate(117.3671875, 751)"><g class="label" data-id="L_B_C_0" transform="translate(0, -10.5)"><g><rect class="background" style="" x="-13.546875" y="-1" width="27.09375" height="23"></rect><text y="-10.1" text-anchor="middle" style=""><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">yes</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(539.94921875, 348.984375)"><g class="label" data-id="L_B_D_0" transform="translate(0, -10.5)"><g><rect class="background" style="" x="-10.6640625" y="-1" width="21.328125" height="23"></rect><text y="-10.1" text-anchor="middle" style=""><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">no</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(406.734375, 826.5)"><g class="label" data-id="L_D_E_0" transform="translate(0, -19.299999237060547)"><g><rect class="background" style="" x="-53.0625" y="-1" width="106.125" height="40.599998474121094"></rect><text y="-10.1" text-anchor="middle" style=""><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">one</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> option,</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> or</tspan></tspan><tspan class="text-outer-tspan row" x="0" y="1em" dy="1.1em" text-anchor="middle"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">must</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> take</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> all</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(673.1640625, 600)"><g class="label" data-id="L_D_F_0" transform="translate(0, -10.5)"><g><rect class="background" style="" x="-48.2890625" y="-1" width="96.578125" height="23"></rect><text y="-10.1" text-anchor="middle" style=""><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">a</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> real</tspan><tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> choice</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_F_G_0" transform="translate(0, 0)"><text y="-10.1" text-anchor="middle"><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"></tspan></text></g></g><g><rect class="background" style="stroke: none"></rect></g><g class="edgeLabel"><g class="label" data-id="L_G_H_0" transform="translate(0, 0)"><text y="-10.1" text-anchor="middle"><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"></tspan></text></g></g><g><rect class="background" style="stroke: none"></rect></g><g class="edgeLabel"><g class="label" data-id="L_H_I_0" transform="translate(0, 0)"><text y="-10.1" text-anchor="middle"><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"></tspan></text></g></g><g><rect class="background" style="stroke: none"></rect></g><g class="edgeLabel" transform="translate(695.26953125, 1252.859375)"><g class="label" data-id="L_I_J_0" transform="translate(0, -10.5)"><g><rect class="background" style="" x="-10.6640625" y="-1" width="21.328125" height="23"></rect><text y="-10.1" text-anchor="middle" style=""><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">no</tspan></tspan></text></g></g></g><g class="edgeLabel" transform="translate(556.83174, 1252.74422)"><g class="label" data-id="L_I_K_0" transform="translate(0, -10.5)"><g><rect class="background" style="" x="-13.546875" y="-1" width="27.09375" height="23"></rect><text y="-10.1" text-anchor="middle" style=""><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"><tspan font-style="normal" class="text-inner-tspan" font-weight="normal">yes</tspan></tspan></text></g></g></g><g class="edgeLabel"><g class="label" data-id="L_E_K_0" transform="translate(0, 0)"><text y="-10.1" text-anchor="middle"><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"></tspan></text></g></g><g><rect class="background" style="stroke: none"></rect></g><g class="edgeLabel"><g class="label" data-id="L_C_K_0" transform="translate(0, 0)"><text y="-10.1" text-anchor="middle"><tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em" text-anchor="middle"></tspan></text></g></g><g><rect class="background" style="stroke: none"></rect></g></g><g class="nodes"><g class="node default" id="mermaid-1797869633210-flowchart-A-0" data-look="classic" transform="translate(395.265625, 47)"><rect class="basic label-container" style="" x="-106.9375" y="-39" width="213.875" height="78"></rect><g class="label" style="" transform="translate(-76.9375, -24)"><rect></rect><foreignObject width="153.875" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Engine asks:<br>here are your options</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-B-1" data-look="classic" transform="translate(395.265625, 224.2421875)"><polygon points="88.2421875,0 176.484375,-88.2421875 88.2421875,-176.484375 0,-88.2421875" class="label-container" transform="translate(-87.7421875, 88.2421875)"></polygon><g class="label" style="" transform="translate(-49.2421875, -24)"><rect></rect><foreignObject width="98.484375" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Is this the<br>deck request?</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-C-3" data-look="classic" transform="translate(117.3671875, 1129.9296875)"><rect class="basic label-container" style="" x="-109.3671875" y="-39" width="218.734375" height="78"></rect><g class="label" style="" transform="translate(-79.3671875, -24)"><rect></rect><foreignObject width="158.734375" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Return the 60 card ids<br>from deck.csv</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-D-5" data-look="classic" transform="translate(539.94921875, 474.4921875)"><polygon points="89.0078125,0 178.015625,-89.0078125 89.0078125,-178.015625 0,-89.0078125" class="label-container" transform="translate(-88.5078125, 89.0078125)"></polygon><g class="label" style="" transform="translate(-50.0078125, -24)"><rect></rect><foreignObject width="100.015625" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Is there really<br>a choice?</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-E-7" data-look="classic" transform="translate(406.734375, 1129.9296875)"><rect class="basic label-container" style="" x="-130" y="-51" width="260" height="102"></rect><g class="label" style="" transform="translate(-100, -36)"><rect></rect><foreignObject width="200" height="72"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 200px; text-align: center; width: 200px;"><span class="nodeLabel"><p>Answer directly.<br>No model needed — 8.6% of turns</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-F-9" data-look="classic" transform="translate(673.1640625, 675.5)"><rect class="basic label-container" style="" x="-92.9765625" y="-39" width="185.953125" height="78"></rect><g class="label" style="" transform="translate(-62.9765625, -24)"><rect></rect><foreignObject width="125.953125" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Encode the board<br>into numbers</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-G-11" data-look="classic" transform="translate(673.1640625, 826.5)"><rect class="basic label-container" style="" x="-75.765625" y="-39" width="151.53125" height="78"></rect><g class="label" style="" transform="translate(-45.765625, -24)"><rect></rect><foreignObject width="91.53125" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Model scores<br>every option</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-H-13" data-look="classic" transform="translate(673.1640625, 954.5)"><rect class="basic label-container" style="" x="-81.6796875" y="-39" width="163.359375" height="78"></rect><g class="label" style="" transform="translate(-51.6796875, -24)"><rect></rect><foreignObject width="103.359375" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Take the best<br>(or the best k)</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-I-15" data-look="classic" transform="translate(673.1640625, 1129.9296875)"><polygon points="86.4296875,0 172.859375,-86.4296875 86.4296875,-172.859375 0,-86.4296875" class="label-container" transform="translate(-85.9296875, 86.4296875)"></polygon><g class="label" style="" transform="translate(-47.4296875, -24)"><rect></rect><foreignObject width="94.859375" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Is the answer<br>legal?</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-J-17" data-look="classic" transform="translate(695.26953125, 1328.359375)"><rect class="basic label-container" style="" x="-84.3828125" y="-39" width="168.765625" height="78"></rect><g class="label" style="" transform="translate(-54.3828125, -24)"><rect></rect><foreignObject width="108.765625" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Play the safe<br>default instead</p></span></div></foreignObject></g></g><g class="node default" id="mermaid-1797869633210-flowchart-K-19" data-look="classic" transform="translate(406.734375, 1328.359375)"><rect class="basic label-container" style="" x="-54.90625" y="-27" width="109.8125" height="54"></rect><g class="label" style="" transform="translate(-24.90625, -12)"><rect></rect><foreignObject width="49.8125" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="nodeLabel"><p>Send it</p></span></div></foreignObject></g></g></g></g></g><defs><filter id="mermaid-1797869633210-drop-shadow" height="130%" width="130%"><feDropShadow dx="4" dy="4" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"></feDropShadow></filter></defs><defs><filter id="mermaid-1797869633210-drop-shadow-small" height="150%" width="150%"><feDropShadow dx="2" dy="2" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"></feDropShadow></filter></defs><linearGradient id="mermaid-1797869633210-gradient" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="hsl(0, 0%, 83.3333333333%)" stop-opacity="1"></stop><stop offset="100%" stop-color="hsl(0, 0%, 88.9215686275%)" stop-opacity="1"></stop></linearGradient></svg></div>
+
+  <h3 style="margin-top:34px">Why it scores options instead of picking a move</h3>
+  <p>A normal classifier has fixed outputs — cat, dog, horse. This problem has no fixed outputs. One turn offers 3 choices, the next offers 47, and what they <em>mean</em> changes every time. So the network never learns "play card X." It learns to look at a board and an option and produce one number: <em>how much does a strong player want this?</em> Then the agent sorts.</p>
+  <p>That is why the option strip at the top of this page is the right picture of the whole system. Twelve candidates, one number each, take the tallest.</p>
+
+  <div class="callout warn">
+    <p><strong>The part that bites everyone.</strong> The competition runs your file in a stripped-down environment where <code>__file__</code> does not exist and the working directory is somewhere else entirely. An unguarded reference to either one crashes both agents before the first card is played. That failure has already cost this project one submission (episode 89233678). It is why <code>main.py</code> opens with forty lines of path-hunting before it does anything interesting.</p>
+  </div>
+</section>
+
+<section id="cloning">
+  <p class="eyebrow">The method</p>
+  <h2>Behaviour cloning, without the jargon</h2>
+  <p class="lede">Watch 30 million decisions made by strong players. Learn to guess what they would have done. Do that.</p>
+
+  <p>It is imitation, not strategy. The model is never told a move was good — only that a strong player made it. It never plays a game during training and never sees who won as a consequence of any single choice. It is closer to autocomplete than to chess engines: <em>given this board, the likely next move is…</em></p>
+
+  <p>This sounds weak and is not. Three competitors in this contest reached roughly 1000 with exactly this method and nothing else. Meanwhile, three <em>separate</em> competitors tried to learn a "how good is this position" score and all three reported it did not work — the win/loss signal at the end of a game is too thin to teach which of 40 mid-turn options was right.</p>
+
+  <div class="callout">
+    <p><strong>The ceiling, and it is the important idea on this page.</strong> A copy cannot be better than what it copies. Your model learns from replays whose median player rating is <strong>1089</strong>, and it currently scores <strong>982</strong> — below its teachers, which is expected for an undertrained copy.</p>
+    <p>But there is a subtler problem. The training data pools <strong>171 different players'</strong> games together. When a model is trained to predict "what would this crowd do," it learns the crowd <em>average</em> — and in a game where a turn is a sequence of linked moves, the average of two good plans is often a bad plan. Half of one plan plus half of another wins nothing.</p>
+  </div>
+</section>
+
+<section id="pipeline">
+  <p class="eyebrow">The machinery</p>
+  <h2>How replays become a player</h2>
+  <p class="lede">Four stages. Each has a file you can read and a command you can run.</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="i">01</div>
+      <div>
+        <h3>Collect</h3>
+        <p>Download finished games from the leaderboard and reduce them to tables — one row per decision, recording the board, the options offered, and which one was taken.</p>
+        <div class="f">data/replays/ · 42 days · 30,794,408 rows · 118 columns</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="i">02</div>
+      <div>
+        <h3>Filter and encode</h3>
+        <p>Keep only the games worth imitating, then turn each board into a fixed list of small whole numbers the network can read. Cached once so training does not re-read the tables every pass.</p>
+        <div class="f">tools/rl/build_dataset.py · encoder.py · 3,216,206 training rows</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="i">03</div>
+      <div>
+        <h3>Train</h3>
+        <p>Show the model a board and its options, ask which one the human took, correct it, repeat. Ten passes over the data. Hold back the two most recent days to check it on games it has never seen.</p>
+        <div class="f">tools/rl/train.py · 2.8M parameters · ~14 min per pass</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="i">04</div>
+      <div>
+        <h3>Package and prove</h3>
+        <p>Copy the model and the exact encoder that trained it into an agent folder, bundle the simulator, and run the archive the way the competition will — wrong directory, no conveniences.</p>
+        <div class="f">export_agent.py → build_submission.py → smoke_archive.py</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <p><strong>Why stage 4 copies the encoder instead of importing it.</strong> If the code that reads the board during a real game differs by even one field from the code that read it during training, the model receives features it was never taught and plays badly — <em>silently</em>. No error, no crash, just a worse agent. So the encoder is copied, and its contents are hashed, and the agent refuses to use the model if the hash does not match.</p>
+  </div>
+</section>
+
+<section id="data">
+  <p class="eyebrow">The raw material</p>
+  <h2>What the model sees, and what it ignores</h2>
+  <p class="lede">The replays record 118 things about each decision. The model is shown about two thirds of them.</p>
+
+  <figure>
+    <div class="chart-frame">
+      <div class="chart-title">Corpus columns by whether the model reads them</div>
+      <div class="chart-note">118 columns · date=2026-07-27</div>
+      <div id="coverage"></div>
+    </div>
+    <figcaption>The <strong>log block</strong> is the largest single gap: eleven columns describing what just happened — what the opponent played, what was knocked out, how much damage landed. In a game where you cannot see your opponent's hand, "what they just did" is the strongest available clue about what they hold, and the model is currently blind to it.</figcaption>
+  </figure>
+
+  <h3 style="margin-top:38px">The three biggest things it cannot see</h3>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Missing</th><th>What it costs</th><th>Where it already exists</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>What just happened</strong></td>
+          <td>No memory between decisions. The model sees a still photograph of the board, never the film.</td>
+          <td class="mono">log_types, log_card_ids, log_values, +8 more</td>
+        </tr>
+        <tr>
+          <td><strong>What is in the discard pile</strong></td>
+          <td>It knows the pile has 14 cards. It does not know <em>which</em> 14, so it cannot tell a dead resource from a recoverable one.</td>
+          <td class="mono">me_discard_ids, opp_discard_ids</td>
+        </tr>
+        <tr>
+          <td><strong>What is left in the deck</strong></td>
+          <td>Nothing computes this anywhere, though it is exactly derivable: your own 60-card list, minus your hand, discard, and board.</td>
+          <td class="mono">derivable from deck.csv</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:18px">The third one is the one a human player tracks constantly and no version of this agent has ever had.</p>
+</section>
+
+<section id="meta">
+  <p class="eyebrow">The moving target</p>
+  <h2>The deck everyone plays keeps changing</h2>
+  <p class="lede">Your agent plays one deck — Marnie's Grimmsnarl ex — and learns from games where that deck was played. Here is how common it was, day by day.</p>
+
+  <figure>
+    <div class="chart-frame">
+      <div class="chart-title">Share of top-ladder decks that were Marnie's Grimmsnarl ex</div>
+      <div class="chart-note">42 days · measured from data/replays/</div>
+      <div id="meta"></div>
+    </div>
+    <figcaption>It went from nothing to a third of the field in four days, <strong>fell back to 9.5%</strong>, then climbed to 57%. That dip matters practically: a plan to "weight recent games more heavily" assumes a straight line, and this is not one. Weighting has to follow the actual shape or it will overweight the collapse.</figcaption>
+  </figure>
+
+  <p>Two consequences you should know when advising on direction. First, with one deck at 57% of the field, beating <em>that</em> deck is nearly the whole game — good matchups elsewhere cannot carry a bad one there. Second, the first two weeks of the corpus contain almost no games with this deck, so a third of the training data contributes very little.</p>
+</section>
+
+<section id="skill">
+  <p class="eyebrow">The scoreboard</p>
+  <h2>Where the agent is strong and where it is not</h2>
+  <p class="lede">"Top-1 accuracy" means: how often does the model's first choice match what the human actually did. Measured on two days of games it never trained on.</p>
+
+  <figure>
+    <div class="chart-frame">
+      <div class="chart-title">Agreement with the human, by kind of decision</div>
+      <div class="chart-note">448,685 held-out decisions · after 1 of 10 training passes</div>
+      <div id="acc"></div>
+    </div>
+    <figcaption><strong>MAIN is the one that matters.</strong> It is the open question — "it's your turn, do anything" — and it is where games are won. The others are narrow follow-ups: which card, how many, yes or no. The model is near-perfect on the narrow ones and coin-flip-plus on the open one, which is the correct shape for this problem and also where all the remaining headroom is.</figcaption>
+  </figure>
+
+  <div class="callout">
+    <p><strong>Accuracy is a thermometer, not the goal.</strong> Competitors have reported near-identical accuracy scores producing ladder results 30–80 points apart. The only thing that decides whether a new model ships is playing several hundred games against the current one. Never ship on accuracy alone.</p>
+  </div>
+</section>
+
+<section id="defects">
+  <p class="eyebrow">The audit</p>
+  <h2>What was wrong when I opened it</h2>
+  <p class="lede">The project is well built — better than most. Its weak spot was a specific and repeating one: <strong>checks that could not fail.</strong></p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>What</th><th>Effect</th><th class="num">Severity</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Two agents shared one encoder</strong><div style="color:var(--ink-2);font-size:13.5px;margin-top:4px">When the test harness loaded a new model and the old one together, the second silently used the first one's board-reader.</div></td>
+          <td>Every future comparison would have been biased <em>in the new model's favour</em> — a rubber-stamp gate.</td>
+          <td class="num"><span class="tag bad">critical</span></td>
+        </tr>
+        <tr>
+          <td><strong>The headline accuracy skipped the newest day</strong><div style="color:var(--ink-2);font-size:13.5px;margin-top:4px">A speed cap took the first 153,600 rows of a 448,685-row test set instead of a fair sample.</div></td>
+          <td>The number quoted everywhere was measured on 34% of the test set, and never on the most recent games.</td>
+          <td class="num"><span class="tag bad">critical</span></td>
+        </tr>
+        <tr>
+          <td><strong>Nothing checked the model had loaded</strong><div style="color:var(--ink-2);font-size:13.5px;margin-top:4px">If the weights failed to load, the agent quietly played "first legal move" for the entire game.</div></td>
+          <td>A completely brain-dead submission passed every existing check.</td>
+          <td class="num"><span class="tag bad">critical</span></td>
+        </tr>
+        <tr>
+          <td><strong>The tamper guard compared a file to itself</strong><div style="color:var(--ink-2);font-size:13.5px;margin-top:4px">Both sides of the comparison were written from the same source, so it always matched.</div></td>
+          <td>The single protection against a silently mismatched encoder was a no-op.</td>
+          <td class="num"><span class="tag mid">high</span></td>
+        </tr>
+        <tr>
+          <td><strong>A resolution check accepted either answer</strong><div style="color:var(--ink-2);font-size:13.5px;margin-top:4px">It verified "the card appears somewhere" rather than "in the right place."</div></td>
+          <td>Proven blind: with the mapping deliberately swapped, it still reported 99.99% correct.</td>
+          <td class="num"><span class="tag mid">high</span></td>
+        </tr>
+        <tr>
+          <td><strong>Multi-pick fell back to list order</strong><div style="color:var(--ink-2);font-size:13.5px;margin-top:4px">When asked to choose 3 of 5, it could hand back the model's best pick plus two arbitrary ones.</div></td>
+          <td>Discarded the model's opinion on ~4.8% of decisions.</td>
+          <td class="num"><span class="tag mid">med</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:20px">All six are fixed, each with a test that fails on the old code and passes on the new. The pattern worth remembering: <em>a check nobody has ever seen fail is not a check yet.</em> Every one of these looked healthy because it always said "pass."</p>
+</section>
+
+<section id="levers">
+  <p class="eyebrow">The plan</p>
+  <h2>What should lift the score</h2>
+  <p class="lede">In order of expected value. The first one is most of it.</p>
+
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Lever</th><th>The idea</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Finish training</strong></td>
+          <td>The shipped model stopped after one pass of ten, with the learning rate still at full speed. It was a proof that the plumbing worked, not an attempt to be good.</td>
+          <td><span class="tag ok">running</span></td>
+        </tr>
+        <tr>
+          <td><strong>Copy the best players, not all of them</strong></td>
+          <td>Instead of averaging 171 pilots, train on the strongest — or better, tell the model <em>which strength</em> it is imitating and ask for the top one at play time. Keeps all the data, drops the averaging.</td>
+          <td><span class="tag ok">built</span></td>
+        </tr>
+        <tr>
+          <td><strong>Show it what it is missing</strong></td>
+          <td>The log block, the discard contents, and the count of what is left in the deck. All three already exist or are derivable.</td>
+          <td><span class="tag mid">next</span></td>
+        </tr>
+        <tr>
+          <td><strong>Use the upload budget</strong></td>
+          <td>Five a day are allowed; about four have been used in total. Deck choice alone is reported to swing the score at a fixed model.</td>
+          <td><span class="tag mid">next</span></td>
+        </tr>
+        <tr>
+          <td><strong>Spend the time bank</strong></td>
+          <td>99.93% of the allowed thinking time is unused. Worth revisiting only if the above flatten — cheap thinking has already failed here once.</td>
+          <td><span class="tag mid">held</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <p><strong>Three things deliberately not being tried</strong>, because this project already tested them and wrote down the results: learning a position-value score, reinforcement learning from scratch, and self-play. All three are recorded failures here and in the competition forums. Re-running a documented negative result is the most common way to lose a week.</p>
+  </div>
+</section>
+
+<section id="verify">
+  <p class="eyebrow">Hands on</p>
+  <h2>Checking the work yourself</h2>
+  <p class="lede">One command per component, and what a healthy answer looks like. Run them from the repository root.</p>
+
+  <div class="check">
+    <div>
+      <h3>Is the simulator working?</h3>
+      <pre><code>PYTHONPATH=../sdk python3 -c "from cg.api import all_card_data; print(len(all_card_data()))"</code></pre>
+      <p class="expect">Should print <b>1267</b>. If you get a <code>library load disallowed</code> error, macOS has quarantined the simulator binary — clear it with <code>xattr -dr com.apple.quarantine ../sdk</code>.</p>
+    </div>
+
+    <div>
+      <h3>Does the board-reader agree with the simulator?</h3>
+      <pre><code>python3 tools/rl/validate_resolution.py --day data/replays/date=2026-07-27</code></pre>
+      <p class="expect">Five lines, all <b>OK</b>. This replays real games and checks that when the agent thinks it played card X, the simulator's own log agrees. Anything under 98% means the board-reader is misreading a zone — stop and fix that before training anything.</p>
+    </div>
+
+    <div>
+      <h3>Is the new model actually better?</h3>
+      <pre><code>PYTHONPATH=../sdk python3 tools/ab.py agents/bc-grimmsnarl/main.py \
+    --ref agents/bc-grimmsnarl-v1/main.py --games 400</code></pre>
+      <p class="expect">Plays 400 games against the frozen 982-scoring agent, alternating who goes first. Ship only if the <b>lower bound of the interval is above 0.500</b> — not the average. If the interval straddles 0.5, the result is "no difference shown," whatever the average says. Takes about two minutes.</p>
+    </div>
+
+    <div>
+      <h3>Will it survive the competition sandbox?</h3>
+      <pre><code>python3 tools/build_submission.py agents/bc-grimmsnarl --sdk ../sdk
+PYTHONPATH= python3 tools/smoke_archive.py agents/bc-grimmsnarl/submission.tar.gz --games 3</code></pre>
+      <p class="expect">The last line must read <b>OK the archive loads and plays</b>, and above it, <b>inference ran on N of M decisions</b> at roughly 90%. If that line says 0, the model did not load and the agent is playing garbage — this is the check that did not exist before. <code>PYTHONPATH=</code> is not a typo: it hides the simulator so a missing copy inside the archive is caught here rather than on the leaderboard.</p>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:34px">
+    <p><strong>The rule this project learned the hard way.</strong> A test that passes locally proves less than it looks, because your machine supplies things the competition does not — the simulator on the path, a sensible working directory. 200 games passed locally while both live submissions died before the first card. When something passes, ask what your machine gave it that the sandbox will not.</p>
+  </div>
+</section>
+
+<section id="words">
+  <p class="eyebrow">Reference</p>
+  <h2>Words you will see in the code</h2>
+
+  <dl class="glossary">
+    <div><dt>option</dt><dd>One legal move the simulator is offering right now. Your answer is always a list of positions in that list — <code>[0]</code> means "the first one."</dd></div>
+    <div><dt>MAIN</dt><dd>The open decision: it is your turn, do anything. 56% of all decisions and where games are decided. Other kinds (CARD, ENERGY, COUNT, YES_NO) are narrow follow-up questions.</dd></div>
+    <div><dt>forced</dt><dd>A "choice" with only one legal answer. 8.6% of decisions. The agent answers these without consulting the model, and they are excluded from accuracy scores because counting them would inflate the number by about 8 points.</dd></div>
+    <div><dt>holdout</dt><dd>The two most recent days, kept out of training so the model can be tested on games it has never seen. Recent rather than random, because the popular decks drift week to week.</dd></div>
+    <div><dt>top-1</dt><dd>How often the model's first choice equals what the human did. A diagnostic, never the reason to ship.</dd></div>
+    <div><dt>Wilson interval</dt><dd>The honest error bar around a win rate. 60 wins in 100 games is "somewhere between 50% and 69%," not "60%." The lower bound is what decides.</dd></div>
+    <div><dt>encoder</dt><dd>The code that turns a board into numbers. The single most dangerous file in the project: if it differs between training and play, everything breaks quietly.</dd></div>
+    <div><dt>fingerprint</dt><dd>A hash of the encoder, stored with the model, so a mismatch can be detected instead of silently tolerated.</dd></div>
+    <div><dt>overage time</dt><dd>Seconds left in the 600-second bank for the whole game. The agent is given it as an input, so it could in principle behave differently when short on time.</dd></div>
+  </dl>
+</section>
+
+<hr class="div" style="margin-top:80px">
+<p style="margin-top:24px;font-size:13px;color:var(--ink-3);max-width:66ch">Figures are measured from the repository and the replay corpus on 2026-08-01, not quoted from its documentation. Card names appear only as identifiers. ©Pokémon/Nintendo/Creatures/GAME FREAK.</p>
+
+</main>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var tip = document.getElementById("tip");
+
+  function el(name, attrs) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  function showTip(evt, text) {
+    tip.textContent = text;
+    tip.style.opacity = "1";
+    var x = evt.clientX + 14, y = evt.clientY - 10;
+    if (x + tip.offsetWidth > window.innerWidth - 8) x = evt.clientX - tip.offsetWidth - 14;
+    tip.style.left = x + "px";
+    tip.style.top = y + "px";
+  }
+  function hideTip() { tip.style.opacity = "0"; }
+
+  /* ---------- 1. meta share over time ---------- */
+  var META = [["06-16",0.0],["06-17",0.1],["06-18",0.0],["06-19",0.0],["06-20",0.0],["06-21",0.0],["06-22",0.2],["06-23",0.3],["06-24",0.5],["06-25",0.1],["06-26",0.0],["06-27",0.0],["06-28",1.2],["06-29",2.1],["06-30",5.5],["07-01",24.5],["07-02",29.1],["07-03",21.7],["07-04",32.3],["07-05",31.8],["07-06",26.6],["07-07",20.3],["07-08",16.7],["07-09",14.3],["07-10",12.1],["07-11",9.5],["07-12",9.5],["07-13",14.4],["07-14",14.0],["07-15",12.0],["07-16",11.6],["07-17",16.9],["07-18",28.1],["07-19",27.3],["07-20",31.3],["07-21",33.4],["07-22",38.4],["07-23",39.4],["07-24",53.8],["07-25",50.2],["07-26",51.3],["07-27",57.0]];
+
+  function drawMeta() {
+    var W = 860, H = 300, L = 42, R = 16, T = 16, B = 34;
+    var pw = W - L - R, ph = H - T - B;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img",
+      "aria-label": "Line chart: Grimmsnarl share of top-ladder decks rises to 32% by 4 July, falls to 9.5% by 11 July, then climbs to 57% by 27 July." });
+
+    var x = function (i) { return L + (i / (META.length - 1)) * pw; };
+    var y = function (v) { return T + ph - (v / 60) * ph; };
+
+    [0, 15, 30, 45, 60].forEach(function (v) {
+      svg.appendChild(el("line", { x1: L, x2: L + pw, y1: y(v), y2: y(v),
+        stroke: "var(--rule)", "stroke-width": 1 }));
+      var t = el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end",
+        fill: "var(--ink-3)", "font-size": 10.5, "font-family": "var(--mono)" });
+      t.textContent = v + "%";
+      svg.appendChild(t);
+    });
+
+    var dPath = "", aPath = "";
+    META.forEach(function (p, i) {
+      dPath += (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p[1]).toFixed(1) + " ";
+    });
+    aPath = dPath + "L" + x(META.length - 1).toFixed(1) + " " + y(0) + " L" + x(0) + " " + y(0) + " Z";
+
+    svg.appendChild(el("path", { d: aPath, fill: "var(--accent)", opacity: .1 }));
+    svg.appendChild(el("path", { d: dPath, fill: "none", stroke: "var(--accent)",
+      "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+
+    // the dip is the point of the figure, so it is labelled directly
+    var dipIdx = 25;
+    svg.appendChild(el("circle", { cx: x(dipIdx), cy: y(META[dipIdx][1]), r: 4,
+      fill: "var(--contrast)", stroke: "var(--panel)", "stroke-width": 2 }));
+    var dl = el("text", { x: x(dipIdx), y: y(META[dipIdx][1]) - 14, "text-anchor": "middle",
+      fill: "var(--contrast)", "font-size": 11, "font-family": "var(--mono)", "font-weight": 600 });
+    dl.textContent = "9.5% — the dip";
+    svg.appendChild(dl);
+
+    var last = META.length - 1;
+    svg.appendChild(el("circle", { cx: x(last), cy: y(META[last][1]), r: 4,
+      fill: "var(--accent)", stroke: "var(--panel)", "stroke-width": 2 }));
+    var ll = el("text", { x: x(last) - 6, y: y(META[last][1]) - 12, "text-anchor": "end",
+      fill: "var(--accent)", "font-size": 11, "font-family": "var(--mono)", "font-weight": 600 });
+    ll.textContent = "57.0%";
+    svg.appendChild(ll);
+
+    [0, 10, 20, 30, 41].forEach(function (i) {
+      var t = el("text", { x: x(i), y: H - 12, "text-anchor": "middle",
+        fill: "var(--ink-3)", "font-size": 10.5, "font-family": "var(--mono)" });
+      t.textContent = META[i][0];
+      svg.appendChild(t);
+    });
+
+    META.forEach(function (p, i) {
+      var hit = el("rect", { x: x(i) - pw / (META.length * 2), y: T,
+        width: pw / META.length, height: ph, fill: "transparent" });
+      hit.addEventListener("mousemove", function (e) { showTip(e, "2026-" + p[0] + "   " + p[1].toFixed(1) + "%"); });
+      hit.addEventListener("mouseleave", hideTip);
+      svg.appendChild(hit);
+    });
+
+    document.getElementById("meta").appendChild(svg);
+  }
+
+  /* ---------- 2. accuracy by decision type ---------- */
+  var ACC = [
+    ["COUNT",   0.9900,  32023, "How many? — the engine lists them in order"],
+    ["YES_NO",  0.9762,  13775, "A yes or no question"],
+    ["EVOLVE",  0.9371,   2385, "Which Pokemon to evolve"],
+    ["CARD",    0.7617, 195030, "Which card, given a narrowed list"],
+    ["ENERGY",  0.7343,   3176, "Which energy to attach or discard"],
+    ["MAIN",    0.6815, 202235, "Your turn — do anything at all"]
+  ];
+
+  function drawAcc() {
+    var rowH = 34, L = 108, R = 60, T = 8, B = 26, W = 860;
+    var H = T + ACC.length * rowH + B, pw = W - L - R;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img",
+      "aria-label": "Bar chart of agreement with the human by decision type: COUNT 99.0%, YES_NO 97.6%, EVOLVE 93.7%, CARD 76.2%, ENERGY 73.4%, MAIN 68.2%." });
+
+    [0, .25, .5, .75, 1].forEach(function (v) {
+      var gx = L + v * pw;
+      svg.appendChild(el("line", { x1: gx, x2: gx, y1: T, y2: T + ACC.length * rowH,
+        stroke: "var(--rule)", "stroke-width": 1 }));
+      var t = el("text", { x: gx, y: H - 8, "text-anchor": "middle",
+        fill: "var(--ink-3)", "font-size": 10.5, "font-family": "var(--mono)" });
+      t.textContent = (v * 100) + "%";
+      svg.appendChild(t);
+    });
+
+    ACC.forEach(function (r, i) {
+      var yTop = T + i * rowH + 6, bh = rowH - 14;
+      var isMain = r[0] === "MAIN";
+
+      var lab = el("text", { x: L - 12, y: yTop + bh / 2 + 4, "text-anchor": "end",
+        fill: isMain ? "var(--ink)" : "var(--ink-2)", "font-size": 11.5,
+        "font-family": "var(--mono)", "font-weight": isMain ? 700 : 400 });
+      lab.textContent = r[0];
+      svg.appendChild(lab);
+
+      var bar = el("rect", { x: L, y: yTop, width: Math.max(2, r[1] * pw), height: bh,
+        rx: 4, fill: isMain ? "var(--accent)" : "var(--ink-3)",
+        opacity: isMain ? 1 : .38 });
+      bar.addEventListener("mousemove", function (e) {
+        showTip(e, r[0] + "  " + (r[1] * 100).toFixed(1) + "%  ·  " + r[2].toLocaleString() + " decisions");
+      });
+      bar.addEventListener("mouseleave", hideTip);
+      svg.appendChild(bar);
+
+      var v = el("text", { x: L + r[1] * pw + 9, y: yTop + bh / 2 + 4,
+        fill: isMain ? "var(--accent)" : "var(--ink-2)", "font-size": 11.5,
+        "font-family": "var(--mono)", "font-weight": isMain ? 700 : 400 });
+      v.textContent = (r[1] * 100).toFixed(1) + "%";
+      svg.appendChild(v);
+    });
+
+    document.getElementById("acc").appendChild(svg);
+  }
+
+  /* ---------- 3. column coverage ---------- */
+  var COV = [
+    ["Read by the model",        89, "var(--accent)",   "Board, hand, options, counts"],
+    ["The log block",            11, "var(--contrast)", "What just happened — entirely unused"],
+    ["Other unused",             14, "var(--ink-3)",    "Serials, energy card ids, played cards"],
+    ["Labels, not features",      4, "var(--ink-3)",    "The answer itself — correctly unread"]
+  ];
+
+  function drawCoverage() {
+    var W = 860, H = 118, L = 0, barY = 26, barH = 30, total = 118;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img",
+      "aria-label": "Stacked bar: of 118 corpus columns, 89 are read by the model, 11 are the unused log block, 14 other unused, 4 are labels." });
+
+    var x = L;
+    COV.forEach(function (c) {
+      var w = (c[1] / total) * W;
+      var isUnused = c[0] === "The log block";
+      var rect = el("rect", { x: x + 1, y: barY, width: Math.max(1, w - 2), height: barH,
+        rx: 3, fill: c[2], opacity: c[2] === "var(--ink-3)" ? .32 : (isUnused ? .95 : .9) });
+      rect.addEventListener("mousemove", function (e) { showTip(e, c[0] + "  ·  " + c[1] + " columns  ·  " + c[3]); });
+      rect.addEventListener("mouseleave", hideTip);
+      svg.appendChild(rect);
+
+      if (w > 46) {
+        var n = el("text", { x: x + w / 2, y: barY + barH / 2 + 4, "text-anchor": "middle",
+          fill: "var(--paper)", "font-size": 11.5, "font-family": "var(--mono)", "font-weight": 700 });
+        n.textContent = c[1];
+        svg.appendChild(n);
+      }
+      x += w;
+    });
+
+    // legend — identity is never colour-alone
+    var lx = 0;
+    COV.forEach(function (c) {
+      var g = el("g", {});
+      g.appendChild(el("rect", { x: lx, y: barY + barH + 20, width: 9, height: 9, rx: 2,
+        fill: c[2], opacity: c[2] === "var(--ink-3)" ? .32 : .9 }));
+      var t = el("text", { x: lx + 15, y: barY + barH + 29, fill: "var(--ink-2)",
+        "font-size": 11.5, "font-family": "var(--mono)" });
+      t.textContent = c[0] + " (" + c[1] + ")";
+      g.appendChild(t);
+      svg.appendChild(g);
+      lx += c[0].length * 6.6 + 46;
+    });
+
+    document.getElementById("coverage").appendChild(svg);
+  }
+
+  drawMeta();
+  drawAcc();
+  drawCoverage();
+
+  /* ---------- toc scrollspy ---------- */
+  var links = Array.prototype.slice.call(document.querySelectorAll("nav.toc a"));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute("href")); });
+  function spy() {
+    var best = 0;
+    sections.forEach(function (s, i) { if (s && s.getBoundingClientRect().top < 120) best = i; });
+    links.forEach(function (a, i) { a.classList.toggle("on", i === best); });
+  }
+  window.addEventListener("scroll", spy, { passive: true });
+  spy();
+})();
+</script>
+</body></html>
